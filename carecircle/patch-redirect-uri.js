@@ -64,6 +64,15 @@ for (const app of ['backend', 'orchestrator']) {
     }
     const before = fs.readFileSync(file, 'utf8');
     const matches = countExact(before, patch.from);
+    if (
+      matches === 0 &&
+      countExact(before, patch.to) >= 1 &&
+      !before.includes('?refresh=')
+    ) {
+      assertValidJs(file, before);
+      console.log('[patch-redirect-uri] already patched ' + file);
+      continue;
+    }
     if (matches !== 1) {
       fail(
         patch.file +

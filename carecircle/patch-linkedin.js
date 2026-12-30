@@ -50,10 +50,39 @@ function writePatched(file, source) {
   fs.renameSync(tmp, file);
 }
 
+function personalPatchComplete(src) {
+  return (
+    src.includes(MARK) &&
+    count(src, /prompt=none/) === 0 &&
+    count(src, /username: vanityName,/) === 0 &&
+    count(src, /await \(await fetch\('https:\/\/api\.linkedin\.com\/v2\/me',/) === 0 &&
+    count(src, /username: vanityName \|\| id,/) === 2 &&
+    src.includes("this.scopes = ['openid', 'profile', 'w_member_social'];")
+  );
+}
+
+function pagePatchComplete(src) {
+  return (
+    src.includes(MARK2) &&
+    count(src, /prompt=none/) === 0 &&
+    count(src, /\/v2\/userinfo/) === 0 &&
+    count(src, /await __liPageProfile\(accessToken\)/) === 2 &&
+    count(src, /process\.env\.LINKEDIN_PAGE_CLIENT_ID \|\| process\.env\.LINKEDIN_CLIENT_ID/) === 3 &&
+    count(src, /process\.env\.LINKEDIN_PAGE_CLIENT_SECRET \|\| process\.env\.LINKEDIN_CLIENT_SECRET/) === 2 &&
+    src.includes(
+      "this.scopes = ['w_member_social', 'r_basicprofile', 'rw_organization_admin', 'w_organization_social', 'r_organization_social'];"
+    )
+  );
+}
+
 function patchPersonal(file) {
   if (!fs.existsSync(file)) fail('missing file: ' + file);
   let src = fs.readFileSync(file, 'utf8');
-  if (src.includes(MARK)) fail('already patched: ' + file);
+  if (src.includes(MARK)) {
+    if (!personalPatchComplete(src)) fail('partial personal patch: ' + file);
+    console.log('[patch-linkedin] already patched ' + file);
+    return;
+  }
   src = replaceExact(
     src,
     'personal scopes',
@@ -102,7 +131,11 @@ function patchPersonal(file) {
 function patchPage(file) {
   if (!fs.existsSync(file)) fail('missing file: ' + file);
   let src = fs.readFileSync(file, 'utf8');
-  if (src.includes(MARK) || src.includes(MARK2)) fail('already patched: ' + file);
+  if (src.includes(MARK) || src.includes(MARK2)) {
+    if (!pagePatchComplete(src)) fail('partial page patch: ' + file);
+    console.log('[patch-linkedin] already patched ' + file);
+    return;
+  }
   src = replaceExact(
     src,
     'page client id',
