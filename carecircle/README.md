@@ -49,16 +49,18 @@ On the unfixed `v2.25.3` sources, the reconnect assertions fail because the toke
 
 Do the image build off the runtime host.
 
-Recommended: derived image from the pinned official image.
+Recommended: in-place patch of the pinned official image. This does not recompile, so it can be applied on a small host in seconds.
 
-1. Compile backend and orchestrator from this branch.
-2. Build `carecircle/Dockerfile`, which starts from `ghcr.io/gitroomhq/postiz-app@sha256:1e376ff2cb781022d528f171719cf174cf693a985a30cb40eefb13eae3ddda13` and replaces the compiled Facebook, Instagram, and personal LinkedIn provider files in both `backend` and `orchestrator`.
-3. Keep `carecircle/linkedin-fix.sh` as a startup patch if the LinkedIn app credentials still need that rewrite.
+1. Build `carecircle/Dockerfile`, which starts from `ghcr.io/gitroomhq/postiz-app@sha256:1e376ff2cb781022d528f171719cf174cf693a985a30cb40eefb13eae3ddda13` and runs `carecircle/patch-redirect-uri.js` against `/app`.
+2. The script patches the compiled Facebook, Instagram, and personal LinkedIn provider files in both `backend` and `orchestrator`. It fails unless each expected `?refresh=` pattern is found exactly once and the result is valid JavaScript.
+3. The same script can be run against a live `/app` tree: `node carecircle/patch-redirect-uri.js /app`.
+4. Keep `carecircle/linkedin-fix.sh` as a startup patch if the LinkedIn app credentials still need that rewrite.
 
 ```bash
-docker build -f carecircle/Dockerfile -t postiz-app:reconnect-fix .
+docker build --platform linux/amd64 -f carecircle/Dockerfile -t postiz-app:reconnect-fix .
+node carecircle/patch-redirect-uri.js /app
 ```
 
-Full source build is the fallback: use the repository `Dockerfile.dev`, which installs the workspace and builds frontend, backend, and orchestrator. That path is slower and needs more memory, but it does not depend on the official image layout.
+Full source build is the fallback: use the repository `Dockerfile.dev`, which installs the workspace and builds frontend, backend, and orchestrator. That path is slower and needs more memory.
 
 Do not publish from this branch unless a later change explicitly asks for it.
